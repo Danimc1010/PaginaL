@@ -829,4 +829,81 @@
         });
     </script>
 </body>
+    <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getDatabase, ref, set, onValue, push } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+  // 1. Reemplaza estos datos con los de tu consola de Firebase
+  const firebaseConfig = {
+    apiKey: "TU_API_KEY",
+    authDomain: "tu-proyecto.firebaseapp.com",
+    databaseURL: "https://tu-proyecto.firebaseio.com",
+    projectId: "tu-proyecto",
+    storageBucket: "tu-proyecto.appspot.com",
+    appId: "tu-app-id"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // --- PERSISTENCIA DE TARJETAS DEL EQUIPO ---
+  // Guardar cambios en nombres o cargos
+  document.querySelectorAll('.team-card').forEach(card => {
+    card.addEventListener('input', () => {
+      const id = card.id;
+      const nombre = card.querySelector('h3').innerText;
+      const cargo = card.querySelector('p').innerText;
+      
+      set(ref(db, 'equipo/' + id), {
+        nombre: nombre,
+        cargo: cargo
+      });
+    });
+  });
+
+  // Cargar datos del equipo automáticamente al abrir la página
+  onValue(ref(db, 'equipo'), (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      Object.keys(data).forEach(id => {
+        const card = document.getElementById(id);
+        if (card) {
+          card.querySelector('h3').innerText = data[id].nombre;
+          card.querySelector('p').innerText = data[id].cargo;
+        }
+      });
+    }
+  });
+
+  // --- PERSISTENCIA DE BITÁCORA ---
+  window.saveEntry = function(btn) {
+    const card = btn.closest('.bitacora-card');
+    const entryId = card.dataset.firebaseId || Date.now();
+    
+    const entryData = {
+      fecha: card.querySelector('.bitacora-date').innerText,
+      titulo: card.querySelector('h3').innerText,
+      contenido: card.querySelector('p[contenteditable]').innerText
+    };
+
+    set(ref(db, 'bitacoras/' + entryId), entryData).then(() => {
+      // Bloqueo visual de edición tras guardar
+      card.setAttribute('data-editable', 'false');
+      card.classList.add('is-saved');
+      card.querySelectorAll('[contenteditable]').forEach(el => el.contentEditable = "false");
+      btn.style.display = 'none';
+      card.querySelector('.btn-edit').style.display = 'flex';
+      alert("Bitácora guardada en la nube");
+    });
+  };
+
+  // Escuchar nuevas bitácoras en tiempo real
+  onValue(ref(db, 'bitacoras'), (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      // Aquí podrías limpiar el contenedor y volver a dibujar las tarjetas guardadas
+      console.log("Datos de bitácora actualizados:", data);
+    }
+  });
+</script>
 </html>
